@@ -6,7 +6,6 @@
 package app.opentv.ui.player
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,18 +38,22 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.opentv.R
 import app.opentv.data.model.AudioChannel
 import app.opentv.player.AudioChannelEngine
+import java.util.Locale
+
+private val PanelBg = Color(0xE6101018)
+private val Accent = Color(0xFFE5243B)
 
 /**
- * The audio-channel drawer in the player: pick a station, step back through the last two minutes,
- * and see at a glance how much of it is actually in memory.
- *
- * Everything is reachable with a d-pad: the list, the timeshift buttons and the live button are all
- * ordinary focusable rows, so the remote's arrows walk through them and OK picks one.
+ * Compact audio-channel bar that sits at the bottom of the player: delay readout and buffer bar
+ * with the shift buttons on the left, the channel list on the right. It is deliberately short so
+ * the scoreboard and clock at the top of the picture stay visible.
  */
 @Composable
 fun AudioChannelPanel(
@@ -59,107 +61,128 @@ fun AudioChannelPanel(
     state: AudioChannelEngine.State,
     onSelect: (AudioChannel) -> Unit,
     onStop: () -> Unit,
-    onBack: (Int) -> Unit,
+    onShift: (Long) -> Unit,
     onLive: () -> Unit,
+    onClose: () -> Unit,
     firstFocus: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
     val maxSeconds = 120
+    val canShift = state.active && state.bufferedSeconds > 0
 
-    Column(
+    Row(
         modifier
-            .widthIn(max = 460.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.Black.copy(alpha = 0.92f))
-            .padding(16.dp),
+            .widthIn(max = 560.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(PanelBg)
+            .padding(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
-            stringResource(R.string.player_audio_channels),
-            style = MaterialTheme.typography.titleMedium,
-            color = Color.White.copy(alpha = 0.7f),
-        )
-        Spacer(Modifier.height(8.dp))
-
-        if (channels.isEmpty()) {
-            Text(
-                stringResource(R.string.player_audio_channels_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.6f),
-                modifier = Modifier.padding(8.dp),
-            )
-        } else {
-            Column(
-                Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+        // ---- Left: delay, buffer, shift buttons ----
+        Column(Modifier.width(250.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                PanelRow(
-                    label = stringResource(R.string.player_audio_channel_off),
-                    selected = !state.active,
-                    focusRequester = firstFocus,
-                    onClick = onStop,
-                )
-                channels.forEach { channel ->
-                    PanelRow(
-                        label = channel.name,
-                        detail = channel.group,
-                        selected = state.channel?.url == channel.url,
-                        focusRequester = null,
-                        onClick = { onSelect(channel) },
+                Column {
+                    Text(
+                        String.format(Locale.US, "%.1f s", state.behindMillis / 1000f),
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (state.behindMillis > 0) Accent else Color.White,
+                    )
+                    Text(
+                        stringResource(R.string.player_audio_channels),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.6f),
                     )
                 }
-            }
-        }
-
-        if (state.active) {
-            Spacer(Modifier.height(12.dp))
-            HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
-            Spacer(Modifier.height(12.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(10, 30, 60).forEach { seconds ->
-                    PanelAction(
-                        label = stringResource(R.string.player_audio_ts_back, seconds),
-                        enabled = state.bufferedSeconds > 0,
-                        onClick = { onBack(seconds) },
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MiniButton(
+                        label = stringResource(R.string.player_audio_ts_live),
+                        enabled = state.behindMillis > 0,
+                        onClick = onLive,
                     )
+                    MiniButton(label = "\u2715", onClick = onClose)
                 }
-                PanelAction(
-                    label = stringResource(R.string.player_audio_ts_live),
-                    selected = state.behindSeconds == 0,
-                    enabled = state.behindSeconds > 0,
-                    onClick = onLive,
-                )
             }
 
-            Spacer(Modifier.height(12.dp))
-
-            LinearProgressIndicator(
-                progress = { (state.bufferedSeconds.toFloat() / maxSeconds.toFloat()).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = Color.White.copy(alpha = 0.2f),
-            )
             Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(
+                progress = { (state.bufferedSeconds.toFloat() / maxSeconds).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
+                color = Accent,
+                trackColor = Color.White.copy(alpha = 0.18f),
+            )
+            Spacer(Modifier.height(3.dp))
             Text(
                 stringResource(R.string.player_audio_ts_ram, state.bufferedSeconds, maxSeconds),
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.6f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                if (state.behindSeconds > 0) {
-                    stringResource(R.string.player_audio_ts_behind, state.behindSeconds)
-                } else {
-                    stringResource(R.string.player_audio_ts_live_now)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = if (state.behindSeconds > 0) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.7f),
-            )
+
+            Spacer(Modifier.height(6.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                listOf(
+                    "\u22125" to -5000L,
+                    "\u22121" to -1000L,
+                    "\u2212\u00BD" to -500L,
+                    "+\u00BD" to 500L,
+                    "+1" to 1000L,
+                    "+5" to 5000L,
+                ).forEach { (label, delta) ->
+                    MiniButton(
+                        label = label,
+                        enabled = canShift,
+                        onClick = { onShift(delta) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
             if (state.error != null) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     state.error,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.error,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        // ---- Right: channel list ----
+        Column(
+            Modifier.weight(1f).heightIn(max = 118.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            if (channels.isEmpty()) {
+                Text(
+                    stringResource(R.string.player_audio_channels_empty),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.6f),
+                    modifier = Modifier.padding(6.dp),
+                )
+            }
+            ListRow(
+                label = stringResource(R.string.player_audio_channel_off),
+                selected = !state.active,
+                focusRequester = firstFocus,
+                onClick = onStop,
+            )
+            channels.forEach { channel ->
+                ListRow(
+                    label = channel.name,
+                    selected = state.channel?.url == channel.url,
+                    focusRequester = null,
+                    onClick = { onSelect(channel) },
                 )
             }
         }
@@ -167,21 +190,19 @@ fun AudioChannelPanel(
 }
 
 @Composable
-private fun PanelRow(
+private fun ListRow(
     label: String,
     selected: Boolean,
     focusRequester: FocusRequester?,
     onClick: () -> Unit,
-    detail: String? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val background = when {
-        focused -> MaterialTheme.colorScheme.primary
-        selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-        else -> Color.Transparent
+        selected -> Accent
+        focused -> Color.White.copy(alpha = 0.28f)
+        else -> Color.White.copy(alpha = 0.08f)
     }
-    val foreground = if (focused) MaterialTheme.colorScheme.onPrimary else Color.White
-    Row(
+    Box(
         Modifier
             .fillMaxWidth()
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
@@ -189,62 +210,47 @@ private fun PanelRow(
             .clip(RoundedCornerShape(8.dp))
             .background(background)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                label,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = foreground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (!detail.isNullOrBlank()) {
-                Text(
-                    detail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = foreground.copy(alpha = 0.65f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (selected) {
-            Spacer(Modifier.width(8.dp))
-            Text("●", color = foreground, style = MaterialTheme.typography.labelMedium)
-        }
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Normal,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
 @Composable
-private fun PanelAction(
+private fun MiniButton(
     label: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    selected: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     val background = when {
-        !enabled -> Color.White.copy(alpha = 0.06f)
-        focused -> MaterialTheme.colorScheme.primary
-        selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+        !enabled -> Color.White.copy(alpha = 0.05f)
+        focused -> Accent
         else -> Color.White.copy(alpha = 0.14f)
     }
-    val foreground = when {
-        !enabled -> Color.White.copy(alpha = 0.35f)
-        focused -> MaterialTheme.colorScheme.onPrimary
-        else -> Color.White
-    }
     Box(
-        Modifier
+        modifier
             .onFocusChanged { focused = it.isFocused }
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(background)
-            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier.border(0.dp, Color.Transparent))
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = foreground)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            color = if (enabled) Color.White else Color.White.copy(alpha = 0.3f),
+        )
     }
 }

@@ -71,6 +71,7 @@ class AudioChannelEngine(
         val channel: AudioChannel? = null,
         val bufferedSeconds: Int = 0,
         val behindSeconds: Int = 0,
+        val behindMillis: Long = 0,
         val timeshiftAvailable: Boolean = true,
         val loading: Boolean = false,
         val error: String? = null,
@@ -171,6 +172,26 @@ class AudioChannelEngine(
         val buffered = ring.bufferedMillis()
         if (buffered <= 0) return
         behindMillis = (behindMillis + seconds * 1000L).coerceAtMost(buffered)
+        startPlayback(channel)
+    }
+
+    /**
+     * Move the listening point by [deltaMillis] relative to where it is now: positive means more
+     * delay (further behind live), negative means less. Clamped between live and what is buffered.
+     */
+    fun shiftBy(deltaMillis: Long) {
+        val channel = current ?: return
+        if (!ringActive) {
+            val p = player ?: return
+            val target = (p.currentPosition - deltaMillis).coerceAtLeast(0L)
+            runCatching { p.seekTo(target) }
+            return
+        }
+        val buffered = ring.bufferedMillis()
+        if (buffered <= 0) return
+        val next = (behindMillis + deltaMillis).coerceIn(0L, buffered)
+        if (next == behindMillis) return
+        behindMillis = next
         startPlayback(channel)
     }
 
@@ -325,6 +346,7 @@ class AudioChannelEngine(
                     it.copy(
                         bufferedSeconds = buffered.coerceIn(0, timeshiftSeconds),
                         behindSeconds = behind,
+                        behindMillis = if (ringActive) this@AudioChannelEngine.behindMillis else buffered * 1000L,
                     )
                 }
                 delay(TICK_MILLIS)
