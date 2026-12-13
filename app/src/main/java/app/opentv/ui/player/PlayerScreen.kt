@@ -920,9 +920,10 @@ fun PlayerScreen(
                         state = audioState,
                         onSelect = { channel: AudioChannel -> audioEngine.play(channel) },
                         onStop = { audioEngine.stop() },
-                        onBack = { seconds -> audioEngine.timeshiftBack(seconds) },
+                        onShift = { ms -> audioEngine.shiftBy(ms) },
                         onLive = { audioEngine.goLive() },
                         firstFocus = panelFocus,
+                        onClose = { audioPanelVisible = false },
                     )
                     Spacer(Modifier.height(16.dp))
                 }
