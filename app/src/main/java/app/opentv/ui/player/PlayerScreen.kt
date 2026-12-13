@@ -49,6 +49,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
@@ -111,6 +112,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import app.opentv.R
 import app.opentv.core.AppSettings
+import app.opentv.data.model.AudioChannel
 import app.opentv.core.ServiceLocator
 import app.opentv.core.SleepTimer
 import app.opentv.core.findActivity
@@ -120,6 +122,7 @@ import app.opentv.data.model.Programme
 import app.opentv.data.model.shownName
 import app.opentv.diagnostics.StreamHealthRecorder
 import app.opentv.diagnostics.StreamSuggestion
+import app.opentv.player.AudioChannelEngine
 import app.opentv.player.PlaybackQueue
 import app.opentv.player.PlayerController
 import app.opentv.player.LivePlaybackSession
@@ -178,6 +181,13 @@ fun PlayerScreen(
     // Settings → Recordings can switch recording off; the Record chip then goes from the bar.
     val recordingEnabled by settings.recordingEnabled.collectAsState()
 
+    // Audio channels: a second, audio-only player that runs beside the picture. Its stream is
+    // recorded into a two-minute ring buffer in RAM, which is what its timeshift reads from.
+    val audioChannels by settings.audioChannels.collectAsState()
+    val audioEngine = remember { AudioChannelEngine(context, graph.httpClient) }
+    val audioState by audioEngine.state.collectAsState()
+    var audioPanelVisible by remember { mutableStateOf(false) }
+
     // Hold the screen awake while the player is on screen. A view-level keepScreenOn flag isn't
     // reliable on every TV box, so we set the window flag on the Activity directly — that's what
     // actually stops the system screensaver from firing mid-programme. keepScreenOn stays on too,
@@ -191,6 +201,10 @@ fun PlayerScreen(
             window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             view.keepScreenOn = false
             liveSession.detach(LivePlaybackSession.Surface.PLAYER)
+            // Leaving the player takes the audio channel with it: the picture is handed back to
+            // the guide, and a radio station playing over a silent guide would be a surprise.
+            audioEngine.release()
+            controller.player.volume = 1f
             scope.cancel()
         }
     }
@@ -233,6 +247,8 @@ fun PlayerScreen(
     // Drives the now/next progress bar. Ticked only while the banner is up.
     var clockMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var panel by remember { mutableStateOf(Panel.NONE) }
+    // One drawer at a time: opening a picker closes the audio one.
+    LaunchedEffect(panel) { if (panel != Panel.NONE) audioPanelVisible = false }
     var channelListVisible by remember { mutableStateOf(false) }
     var interaction by remember { mutableIntStateOf(0) }
     // Offered once per session the first time the user records here while OpenTV isn't exempt from
@@ -256,6 +272,12 @@ fun PlayerScreen(
         }
     }
     LaunchedEffect(paused) { app.opentv.core.PipState.isPlaying = !paused }
+    // Choosing an audio channel silences the channel's own sound without touching the picture:
+    // the video player keeps running (and keeps its place on the live edge), only its volume goes
+    // to zero. Turning the audio channel off brings the sound straight back.
+    LaunchedEffect(audioState.active) {
+        controller.player.volume = if (audioState.active) 0f else 1f
+    }
     val barFocus = remember { FocusRequester() }
     val panelFocus = remember { FocusRequester() }
     val rootFocus = remember { FocusRequester() }
@@ -624,8 +646,8 @@ fun PlayerScreen(
     }
 
     // Auto-hide the bar after a few seconds — but never while paused or with a picker open.
-    LaunchedEffect(controlsVisible, interaction, state, paused, panel) {
-        if (controlsVisible && !paused && panel == Panel.NONE &&
+    LaunchedEffect(controlsVisible, interaction, state, paused, panel, audioPanelVisible) {
+        if (controlsVisible && !paused && panel == Panel.NONE && !audioPanelVisible &&
             state is PlayerController.State.Playing
         ) {
             delay(CONTROLS_TIMEOUT_MILLIS)
@@ -635,10 +657,13 @@ fun PlayerScreen(
 
     // Focus: a picker's first row when one is open, otherwise the bar, otherwise the full-screen
     // catcher (so the next remote press brings the bar back).
-    LaunchedEffect(controlsVisible, panel) {
+    LaunchedEffect(controlsVisible, panel, audioPanelVisible) {
         if (controlsVisible) {
             delay(40)
-            runCatching { if (panel != Panel.NONE) panelFocus.requestFocus() else barFocus.requestFocus() }
+            runCatching {
+                if (panel != Panel.NONE || audioPanelVisible) panelFocus.requestFocus()
+                else barFocus.requestFocus()
+            }
         } else {
             runCatching { rootFocus.requestFocus() }
         }
@@ -651,6 +676,7 @@ fun PlayerScreen(
     fun handleBack() {
         when {
             channelListVisible -> channelListVisible = false
+            audioPanelVisible -> audioPanelVisible = false
             panel != Panel.NONE -> panel = Panel.NONE
             infoExpanded -> infoExpanded = false
             bannerVisible -> bannerVisible = false
@@ -728,7 +754,7 @@ fun PlayerScreen(
                     event.key == Key.ChannelUp || event.key == Key.PageUp -> { zapChannel(up = true); true }
                     event.key == Key.ChannelDown || event.key == Key.PageDown -> { zapChannel(up = false); true }
                     // A picker or the channel list owns the whole d-pad while it's up.
-                    channelListVisible || panel != Panel.NONE -> {
+                    channelListVisible || panel != Panel.NONE || audioPanelVisible -> {
                         interaction++
                         false
                     }
@@ -746,8 +772,14 @@ fun PlayerScreen(
                     switchedFrom != null && switchedTo != null && isSelectKey(event.key) -> { undoSwitch(); true }
                     // Immersive: left opens the channel list, right the quality picker.
                     event.key == Key.DirectionLeft -> { if (queue.isNotEmpty()) channelListVisible = true; true }
+                    // Right on the remote opens the audio-channel drawer, which is also where
+                    // the timeshift lives — the question "what was said a minute ago" is asked
+                    // far more often than "which copy of this channel is best".
                     event.key == Key.DirectionRight -> {
-                        if (variants.size > 1) { reveal(); panel = Panel.QUALITY }; true
+                        reveal()
+                        audioPanelVisible = !audioPanelVisible
+                        if (audioPanelVisible) panel = Panel.NONE
+                        true
                     }
                     else -> { reveal(); true }
                 }
@@ -880,6 +912,21 @@ fun PlayerScreen(
                     )
                     .padding(horizontal = 28.dp, vertical = 20.dp),
             ) {
+                // The audio drawer above the transport row: channel list, timeshift, and how
+                // much of the stream is currently in memory.
+                if (audioPanelVisible) {
+                    AudioChannelPanel(
+                        channels = audioChannels,
+                        state = audioState,
+                        onSelect = { channel: AudioChannel -> audioEngine.play(channel) },
+                        onStop = { audioEngine.stop() },
+                        onBack = { seconds -> audioEngine.timeshiftBack(seconds) },
+                        onLive = { audioEngine.goLive() },
+                        firstFocus = panelFocus,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                }
+
                 // The open picker sits above the transport row.
                 if (panel != Panel.NONE) {
                     OptionPanel(
@@ -960,8 +1007,21 @@ fun PlayerScreen(
                         panel = if (panel == Panel.SUBTITLES) Panel.NONE else Panel.SUBTITLES; interaction++
                     })
                     add(ChipSpec(Icons.Filled.Audiotrack, stringResource(R.string.player_audio), panel == Panel.AUDIO) {
-                        panel = if (panel == Panel.AUDIO) Panel.NONE else Panel.AUDIO; interaction++
+                        panel = if (panel == Panel.AUDIO) Panel.NONE else Panel.AUDIO
+                        audioPanelVisible = false
+                        interaction++
                     })
+                    add(
+                        ChipSpec(
+                            icon = Icons.Filled.Headphones,
+                            label = stringResource(R.string.player_audio_channels),
+                            selected = audioPanelVisible || audioState.active,
+                        ) {
+                            audioPanelVisible = !audioPanelVisible
+                            if (audioPanelVisible) panel = Panel.NONE
+                            interaction++
+                        },
+                    )
                     if (variants.size > 1) {
                         add(ChipSpec(Icons.Filled.HighQuality, stringResource(R.string.player_quality), panel == Panel.QUALITY) {
                             panel = if (panel == Panel.QUALITY) Panel.NONE else Panel.QUALITY; interaction++

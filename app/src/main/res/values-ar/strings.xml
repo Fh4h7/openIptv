@@ -882,4 +882,27 @@
     <string name="diag_session_watched">تمت مشاهدة %s</string>
     <string name="diag_clear">مسح بيانات التشخيص</string>
     <string name="diag_privacy">كل ما هنا يُقاس ويُحفظ على هذا الجهاز فقط. لا يُرفع أي شيء.</string>
+    <string name="settings_audio_channels_title">القنوات الصوتية</string>
+    <string name="settings_audio_channels_subtitle">محطات راديو وبث صوتي فقط، مع إرجاع زمني حتى دقيقتين</string>
+    <string name="audio_channels_note">أضف هنا قنوات صوتية فقط — محطة راديو أو تعليق صوتي أو مسار لغة. تعمل داخل المشغل فوق الصورة، وتُحفظ آخر دقيقتين في الذاكرة لتتمكن من الرجوع ثم العودة إلى البث المباشر.</string>
+    <string name="audio_channels_name">الاسم</string>
+    <string name="audio_channels_name_hint">مثال: Radio 1</string>
+    <string name="audio_channels_url">رابط البث أو ملف قائمة (.m3u)</string>
+    <string name="audio_channels_add">إضافة</string>
+    <string name="audio_channels_import_file">استيراد ملف M3U</string>
+    <string name="audio_channels_import_url">استيراد من هذا الرابط</string>
+    <string name="audio_channels_empty">لا توجد قنوات صوتية بعد. أضف واحدة بالأعلى أو استورد قائمة تشغيل.</string>
+    <string name="audio_channels_added">تمت إضافة %1$s</string>
+    <string name="audio_channels_exists">هذا البث موجود في القائمة بالفعل</string>
+    <string name="audio_channels_imported">تم استيراد %1$d قناة صوتية</string>
+    <string name="audio_channels_import_failed">تعذّرت قراءة قائمة التشغيل</string>
+    <string name="audio_channels_reading">جارٍ القراءة…</string>
+    <string name="player_audio_channels">القنوات الصوتية</string>
+    <string name="player_audio_channels_empty">لا توجد قنوات صوتية بعد — أضفها من الإعدادات ← القنوات الصوتية.</string>
+    <string name="player_audio_channel_off">صوت القناة</string>
+    <string name="player_audio_ts_live">مباشر</string>
+    <string name="player_audio_ts_back">−%1$d ث</string>
+    <string name="player_audio_ts_ram">%1$d ث في الذاكرة من %2$d ث</string>
+    <string name="player_audio_ts_behind">متأخر %1$d ث عن المباشر</string>
+    <string name="player_audio_ts_live_now">يُشغَّل مباشرة</string>
 </resources>

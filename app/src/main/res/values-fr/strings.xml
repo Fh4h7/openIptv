@@ -858,4 +858,27 @@
     <string name="diag_session_watched">regardé %s</string>
     <string name="diag_clear">Effacer les données de diagnostic</string>
     <string name="diag_privacy">Tout est mesuré et conservé uniquement sur cet appareil. Rien n\'est envoyé.</string>
+    <string name="settings_audio_channels_title">Audio channels</string>
+    <string name="settings_audio_channels_subtitle">Radio and audio-only streams, with a two-minute timeshift</string>
+    <string name="audio_channels_note">Add audio-only streams here — a radio station, a commentary feed, a language track. In the player they play over the picture, and the last two minutes stay in memory so you can step back and return to live.</string>
+    <string name="audio_channels_name">Name</string>
+    <string name="audio_channels_name_hint">Radio 1</string>
+    <string name="audio_channels_url">Stream URL or playlist (.m3u)</string>
+    <string name="audio_channels_add">Add</string>
+    <string name="audio_channels_import_file">Import M3U file</string>
+    <string name="audio_channels_import_url">Import from this link</string>
+    <string name="audio_channels_empty">No audio channels yet. Add one above, or import a playlist.</string>
+    <string name="audio_channels_added">Added %1$s</string>
+    <string name="audio_channels_exists">That stream is already in the list</string>
+    <string name="audio_channels_imported">Imported %1$d audio channels</string>
+    <string name="audio_channels_import_failed">That playlist could not be read</string>
+    <string name="audio_channels_reading">Reading…</string>
+    <string name="player_audio_channels">Audio channels</string>
+    <string name="player_audio_channels_empty">No audio channels yet — add them in Settings → Audio channels.</string>
+    <string name="player_audio_channel_off">Channel sound</string>
+    <string name="player_audio_ts_live">Live</string>
+    <string name="player_audio_ts_back">−%1$d s</string>
+    <string name="player_audio_ts_ram">%1$d s in memory of %2$d s</string>
+    <string name="player_audio_ts_behind">%1$d s behind live</string>
+    <string name="player_audio_ts_live_now">Playing live</string>
 </resources>

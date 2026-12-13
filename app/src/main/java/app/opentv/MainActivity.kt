@@ -74,6 +74,7 @@ import app.opentv.ui.onboarding.AddSourceScreen
 import app.opentv.ui.player.PlayerScreen
 import app.opentv.ui.settings.AboutScreen
 import app.opentv.ui.settings.AppSettingsScreen
+import app.opentv.ui.settings.AudioChannelsScreen
 import app.opentv.ui.settings.CategorySettingsScreen
 import app.opentv.ui.settings.DiagnosticsScreen
 import app.opentv.ui.settings.EpgSettingsScreen
@@ -233,6 +234,7 @@ object Routes {
     const val SETTINGS_HUB = "settings"
     const val PROVIDERS = "providers"
     const val ADDONS = "addons"
+    const val AUDIO_CHANNELS = "audio-channels"
     const val CHANNELS = "channels"
     const val CATEGORIES = "categories"
     const val WEB_MANAGER = "web-manager"
@@ -490,6 +492,7 @@ private fun OpenTvApp(isTelevision: Boolean) {
                 SettingsHubScreen(
                     onOpenProviders = { navController.navigate(Routes.PROVIDERS) },
                     onOpenAddons = { navController.navigate(Routes.ADDONS) },
+                    onOpenAudioChannels = { navController.navigate(Routes.AUDIO_CHANNELS) },
                     onOpenGuide = { navController.navigate(Routes.EPG_SETTINGS) },
                     onOpenChannels = { navController.navigate(Routes.CHANNELS) },
                     onOpenCategories = { navController.navigate(Routes.CATEGORIES) },
@@ -504,6 +507,9 @@ private fun OpenTvApp(isTelevision: Boolean) {
                 )
             }
 
+            composable(Routes.AUDIO_CHANNELS) {
+                AudioChannelsScreen(onBack = { navController.popBackStack() })
+            }
             composable(Routes.SYNC) {
                 SyncScreen(onBack = { navController.popBackStack() })
             }

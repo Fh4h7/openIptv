@@ -7,6 +7,7 @@ package app.opentv.core
 
 import android.content.Context
 import android.content.SharedPreferences
+import app.opentv.data.model.AudioChannel
 import app.opentv.data.model.StreamKind
 import app.opentv.data.model.StremioAddon
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -913,6 +914,45 @@ class AppSettings private constructor(context: Context) {
             prefs.getString(KEY_STREMIO_ADDONS, null)?.let { addonJson.decodeFromString<List<StremioAddon>>(it) }
         }.getOrNull() ?: emptyList()
 
+    // ---- Audio channels ----------------------------------------------------------------------
+
+    /**
+     * Audio-only streams played on top of the picture in the player: radio stations, commentary
+     * feeds, a language track served as its own stream.
+     *
+     * Kept here rather than in the database on purpose. A channel is catalogue data that a
+     * provider owns and refreshes; this is a short list the viewer types in themselves, it never
+     * appears in the guide, and nothing about it needs a query or an index.
+     */
+    private val _audioChannels = MutableStateFlow(readAudioChannels())
+    val audioChannels: StateFlow<List<AudioChannel>> = _audioChannels.asStateFlow()
+
+    fun addAudioChannel(channel: AudioChannel) = addAudioChannels(listOf(channel))
+
+    /** Add several at once (an imported playlist), skipping any stream already in the list. */
+    fun addAudioChannels(channels: List<AudioChannel>) {
+        if (channels.isEmpty()) return
+        val seen = _audioChannels.value.map { it.url.lowercase() }.toMutableSet()
+        val fresh = channels.filter { seen.add(it.url.lowercase()) }
+        if (fresh.isEmpty()) return
+        persistAudioChannels(_audioChannels.value + fresh)
+    }
+
+    fun removeAudioChannel(url: String) {
+        persistAudioChannels(_audioChannels.value.filterNot { it.url == url })
+    }
+
+    private fun persistAudioChannels(list: List<AudioChannel>) {
+        prefs.edit().putString(KEY_AUDIO_CHANNELS, addonJson.encodeToString(list)).apply()
+        _audioChannels.value = list
+    }
+
+    private fun readAudioChannels(): List<AudioChannel> =
+        runCatching {
+            prefs.getString(KEY_AUDIO_CHANNELS, null)
+                ?.let { addonJson.decodeFromString<List<AudioChannel>>(it) }
+        }.getOrNull() ?: emptyList()
+
     // ---- Guide suggestion --------------------------------------------------------------------
 
     /**
@@ -1015,6 +1055,7 @@ class AppSettings private constructor(context: Context) {
         private const val KEY_VOD_SYNCED_AT = "vod_synced_at"
         private const val KEY_TMDB_KEY = "tmdb_api_key"
         private const val KEY_STREMIO_ADDONS = "stremio_addons"
+        private const val KEY_AUDIO_CHANNELS = "audio_channels"
         private const val KEY_EPG_SUGGESTION = "epg_suggestion"
         private const val KEY_PAD_START = "rec_pad_start_min"
         private const val KEY_PAD_END = "rec_pad_end_min"

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LiveTv
@@ -64,6 +65,7 @@ import app.opentv.ui.ScreenHeader
 fun SettingsHubScreen(
     onOpenProviders: () -> Unit,
     onOpenAddons: () -> Unit,
+    onOpenAudioChannels: () -> Unit,
     onOpenGuide: () -> Unit,
     onOpenChannels: () -> Unit,
     onOpenCategories: () -> Unit,
@@ -79,6 +81,7 @@ fun SettingsHubScreen(
     val entries = listOf(
         HubEntry(Icons.Filled.Dns, stringResource(R.string.settings_providers_title), stringResource(R.string.settings_providers_subtitle), onOpenProviders),
         HubEntry(Icons.Filled.Extension, stringResource(R.string.settings_addons_title), stringResource(R.string.settings_addons_subtitle), onOpenAddons),
+        HubEntry(Icons.Filled.Headphones, stringResource(R.string.settings_audio_channels_title), stringResource(R.string.settings_audio_channels_subtitle), onOpenAudioChannels),
         HubEntry(Icons.Filled.LiveTv, stringResource(R.string.settings_guide_title), stringResource(R.string.settings_guide_subtitle), onOpenGuide),
         HubEntry(Icons.Filled.GridView, stringResource(R.string.common_channels), stringResource(R.string.settings_channels_subtitle), onOpenChannels),
         HubEntry(Icons.Filled.Folder, stringResource(R.string.settings_categories_title), stringResource(R.string.settings_categories_subtitle), onOpenCategories),
